@@ -97,7 +97,7 @@ def load_mag_data(path: Path, timeslice: slice) -> xr.Dataset:
 
 # %%
 
-def plot(features: list, dsdict: dict, imgda: xr.DataArray, mag: xr.Dataset, year: int, month: int, day: int):
+def plot(features: list, dsdict: dict, imgda: xr.DataArray, mag: xr.Dataset, year: int, month: int, day: int, hour:int|None = None, minute:int|None = None, tdelta: timedelta = timedelta(hours=1)) -> None:
     '''
     Plots the emission features, ASI keogram, and magnetometer data. The function creates a multi-panel figure with 5 rows and 2 columns, where the first column contains the emission features and ASI keogram, and the second column contains the corresponding colorbars and labels. The magnetometer data is plotted in the last row with three y-axes for Bx, By, and Bz components. The x-axis is shared across all subplots and formatted to show time in UTC. The function saves the resulting figure as a PNG file.
     '''
@@ -114,7 +114,7 @@ def plot(features: list, dsdict: dict, imgda: xr.DataArray, mag: xr.Dataset, yea
     formatter = mdates.ConciseDateFormatter(locator, tz=timezone.utc)
 
     # --- 2. Define GridSpec Layout (Thinner Colorbars via width_ratios) ---
-    fig = plt.figure(figsize=(12, 10), dpi=300)
+    fig = plt.figure(figsize=(10, 9), dpi=300)
     # Changed width_ratios from [18, 1] to [35, 1] to make colorbars thinner
     gs = fig.add_gridspec(5, 2, width_ratios=[35, 1], hspace=0.15, wspace=0.04)
 
@@ -126,8 +126,13 @@ def plot(features: list, dsdict: dict, imgda: xr.DataArray, mag: xr.Dataset, yea
     # 3. Slice your datasets using your numeric timestamps
     wl = '6300'
     zaslice = slice(np.ceil(dsdict[wl].za.values[-1]), np.ceil(dsdict[wl].za.values[0]))
-    timeslice = slice(dsdict[wl].tstamp.values[0], dsdict[wl].tstamp.values[-1])
-
+    if hour is not None and minute is not None:
+        start_time = datetime(year, month, day, hour, minute, tzinfo=timezone.utc)
+        end_time = start_time + tdelta
+        timeslice = slice(start_time.timestamp(), end_time.timestamp())
+    else:
+        timeslice = slice(dsdict[wl].tstamp.values[0], dsdict[wl].tstamp.values[-1])
+    xlim = (timeslice.start, timeslice.stop)
     # --- 4. Plot Emission Features (Rows 0, 1, 2) ---
     for i, wl in enumerate(features):
         ds_sliced = dsdict[wl].sel(tstamp=timeslice, za=slice(zaslice.stop, zaslice.start))
@@ -146,6 +151,7 @@ def plot(features: list, dsdict: dict, imgda: xr.DataArray, mag: xr.Dataset, yea
         axs[i].set_ylabel(r"Zenith Angle [$^\circ$]", fontsize=14)
 
         axs[i].set_xlabel('')
+        
         axs[i].yaxis.set_major_locator(ticker.MaxNLocator(3))
         axs[i].tick_params(axis='y', labelsize=9)  # Smaller ticks
         plt.setp(axs[i].get_xticklabels(), visible=False)
@@ -202,7 +208,8 @@ def plot(features: list, dsdict: dict, imgda: xr.DataArray, mag: xr.Dataset, yea
     # Apply shared formatting to the bottom X-axis
     axs[4].xaxis.set_major_locator(locator)
     axs[4].xaxis.set_major_formatter(formatter)
-
+    
+    axs[4].set_xlim(datetime.fromtimestamp(xlim[0], tz=timezone.utc), datetime.fromtimestamp(xlim[1], tz=timezone.utc))
     # --- 7. Global Labels and Layout Tuning ---
     axs[0].set_title("Emission Brightness [kR]", fontsize=16, pad=12)
     # fig.supylabel(r"Zenith Angle [$^\circ$]", fontsize=14)
@@ -216,6 +223,7 @@ if __name__ == "__main__":
 
     features = ['5577', '6300','7774']
     year, month, day = 2025, 11, 16
+    hour, minute = 21, 0
 
     fdir = Path('~/local_data_cedar/hmsao-v2/l2').expanduser()
     dsdict = get_ds_dict(fdir, features)
@@ -225,4 +233,5 @@ if __name__ == "__main__":
 
     mag = load_mag_data(Path('mag_kiruna.nc'), timeslice=slice(dsdict['6300'].tstamp.values[0], dsdict['6300'].tstamp.values[-1]))
     
-    plot(features, dsdict, imgda, mag, year, month, day)
+    plot(features, dsdict, imgda, mag, year, month, day, hour, minute, timedelta(hours=3))
+# %%

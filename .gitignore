@@ -1,3 +1,5 @@
-*.png*
-*.nc*
-*.txt*
+*.png
+*.nc
+*.txt
+*jpeg
+*jpg
