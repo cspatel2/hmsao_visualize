@@ -1,10 +1,13 @@
 #%%
 import pandas as pd
-import xarray as xr
+# import xarray as xr
+import annoray as xr
+#%%
 
 # Define your file paths
 input_txt_file = "mag_kiruna.txt"
-output_nc_file = "mag_kiruna.nc"
+output_nc_file = "mag_a_kiruna.nc"
+#%%
 
 ## Step 1: Find the table header line dynamically
 header_line_index = 0
@@ -47,11 +50,22 @@ for var in ds.data_vars:
         ds[var].attrs["units"] = "nT"
         ds[var].attrs["long_name"] = f"Geomagnetic Field Component {var}"
     
-ds = ds.assign_coords({"tstamp": ('time',[t.timestamp() for t in ds.time.values])})
-ds = ds.swap_dims({"time": "tstamp"}).drop("time")
+# ds = ds.assign_coords({"tstamp": ('time',[t.timestamp() for t in ds.time.values])})
+# ds = ds.swap_dims({"time": "tstamp"}).drop("time")
 
 # Step 7: Export to NetCDF
 ds.to_netcdf(output_nc_file)
 print(f"Successfully created: {output_nc_file}")
 print("Final Dataset Variables:", list(ds.data_vars))
+# %%
+ds = xr.open_dataset(output_nc_file)
+# %%
+ds = ds.KIRX.put(ds.KIRX.to('mT'))
+#%%
+ds
+# %%
+ds + xr.Quantity(1, 'nT')
+
+# %%
+xr.Quantity(1) * xr.Quantity(2)
 # %%
